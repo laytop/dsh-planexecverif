@@ -1,0 +1,14 @@
+# Plan → Execute → Verify bundle. One Host plugin exposing the composite
+# `plan_execute_verify` tool. The three A/B/C models are configured on this row.
+- insert:
+    - id: dsh-planexecverif
+      name: 'dsh-planexecverif'
+      config:
+        plannerProvider: workbuddy
+        plannerModel: hy4flash-free
+        executorProvider: workbuddy
+        executorModel: hy4flash-free
+        checkerProvider: workbuddy
+        checkerModel: hy4flash-free
+        subagentProvider: spawn
+        maxReworkCycles: 2

@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "规划—执行—验收工作流",
+    "description": "复合工具：A 模型出方案，用户选择，B 模型执行，C 模型核对（PASS/FAIL，FAIL 带返工项让 B 再来，最多 N 轮，超限询问用户）。三个模型在左侧栏插件面板中用下拉框选定。",
+    "detail": "docs/DETAIL.md"
+  }
+}

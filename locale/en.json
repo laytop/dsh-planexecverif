@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Plan–execute–verify workflow",
+    "description": "Composite tool: model A plans, the user picks a plan, model B executes, and model C checks (PASS/FAIL; FAIL re-drives B up to N rounds, then asks the user). All three models are picked with dropdowns in the plugin's Web GUI sidebar panel.",
+    "detail": "docs/DETAIL.md"
+  }
+}

@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36" role="img" aria-label="Plan execute verify">
+  <defs>
+    <linearGradient id="pev-blue" x1="6" y1="6" x2="30" y2="30" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#4f8cff"/>
+      <stop offset="1" stop-color="#2f6ae0"/>
+    </linearGradient>
+    <linearGradient id="pev-green" x1="8" y1="24" x2="28" y2="34" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#37c98b"/>
+      <stop offset="1" stop-color="#20a873"/>
+    </linearGradient>
+  </defs>
+  <path d="M7 8.5A2.5 2.5 0 0 1 9.5 6h11L28 13.5v2H17.5A2.5 2.5 0 0 1 15 13V8.9L11.9 9v16h4.4l2.2 3H9.5A2.5 2.5 0 0 1 7 25.5z" fill="url(#pev-blue)"/>
+  <path d="M13.8 17.5h13.7a2.5 2.5 0 0 1 2.5 2.5v6a2.5 2.5 0 0 1-2.5 2.5H13.8A2.5 2.5 0 0 1 11.3 26v-6a2.5 2.5 0 0 1 2.5-2.5m3.2 4.1-1.6 1.6 2.7 2.7 5.3-5.4-1.6-1.6-3.7 3.8z" fill="url(#pev-green)"/>
+</svg>

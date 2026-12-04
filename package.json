@@ -1,6 +1,6 @@
 {
   "name": "dsh-planexecverif",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "private": true,
   "type": "module",
   "description": "Plan (model A) → user picks a plan → execute (model B) → check (model C, PASS/FAIL with rework loop) composite tool for DeepSeek Harness, with a Web GUI sidebar page to configure all three models.",

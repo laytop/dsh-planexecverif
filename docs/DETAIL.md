@@ -30,6 +30,10 @@ A、B、C 都作为进程内子代理运行，LLM 路由由本插件设置钉死
 
 直接对主 Agent 说：“用规划—执行—核对流程完成以下任务：……”。主 Agent 会调用一次 `plan_execute_verify`。
 
+## HTTP 路由安全
+
+设置页使用的 `/api/dsh-planexecverif/*` 前缀路由比内核 `/api` 更长，webServer 按最长前缀优先调度，会在内核准入检查之前命中。因此这些路由显式标记为 `auth: 'required'` 并自带信任围栏：优先采用宿主 `connection` 服务的准入判定（延迟读取，兼容旧版 `requestRejection`），宿主未挂载该服务时退回到结构性校验（仅回环 Host、拒绝跨站 fetch、校验 Origin/Referer 与 Host 同源）。任一检查失败返回 401/403/503，浏览器里其它站点的页面无法调用。
+
 ## 限制
 
 - 用户选择方案必须在主 Agent 完成；直接从子代理调用会因无法与用户交互而失败。

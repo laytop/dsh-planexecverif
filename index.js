@@ -16,6 +16,13 @@
  *   GET  /config  → current A/B/C routes
  *   PUT  /config  → persist A/B/C routes via configEditor + apply in memory at once
  *   GET  /models  → provider/model catalogue from ctx.llm (with a safe fallback)
+ *
+ * The prefix is longer than the kernel's `/api`, so webServer longest-prefix-wins
+ * dispatch reaches these routes before the kernel's own admission check. They are
+ * marked `auth: 'required'` and gated by an explicit trust fence: the host
+ * `connection` service's own decision (late-bound, with legacy `requestRejection`
+ * fallback) and a structural replica (loopback host, no cross-site fetch, matching
+ * Origin/Referer) for hosts that mount no such service.
  */
 
 import os from 'node:os'
@@ -274,6 +281,92 @@ async function readBody(req) {
     chunks.push(chunk)
   }
   return Buffer.concat(chunks).toString('utf8')
+}
+
+// ---- HTTP trust fence -------------------------------------------------------
+// webServer dispatch is longest-prefix-wins, so this plugin's `/api/...` prefix
+// runs BEFORE the kernel's own admission check for `/api`. Without a fence here
+// any page that can reach loopback could read or write our settings. We apply
+// the host `connection` service's own decision when one is mounted (a late
+// binding read, because the composition may publish it after plugins load),
+// and fall back to a structural replica of that fence on older hosts.
+const LOOPBACK_NAMES = new Set(['127.0.0.1', '[::1]', '::1', 'localhost'])
+
+function authorityOf(value, defaultScheme) {
+  if (typeof value !== 'string' || value.trim() === '') return null
+  let url
+  try {
+    url = new URL(value.includes('://') ? value.trim() : `${defaultScheme ?? 'http'}://${value.trim()}`)
+  } catch {
+    return null
+  }
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') return null
+  const port = url.port === '' ? (url.protocol === 'https:' ? '443' : '80') : url.port
+  return { scheme: url.protocol.replace(':', ''), hostname: url.hostname.toLowerCase(), port }
+}
+
+function isDesktopRelayReferer(value) {
+  try {
+    const url = new URL(value)
+    return url.protocol === 'dsh-app:' && url.hostname === 'app' && url.port === ''
+      && url.username === '' && url.password === ''
+  } catch {
+    return false
+  }
+}
+
+/** Structural replica of the host fence: loopback host, no cross-site fetch, matching Origin/Referer. */
+function structuralRejection(req) {
+  const host = authorityOf(req.headers.host, 'http')
+  if (host === null || !LOOPBACK_NAMES.has(host.hostname)) return 403
+  const site = String(req.headers['sec-fetch-site'] ?? '').toLowerCase()
+  if (site === 'cross-site') return 403
+  for (const header of ['origin', 'referer']) {
+    const raw = req.headers[header]
+    if (typeof raw !== 'string' || raw.trim() === '') continue
+    if (header === 'referer' && isDesktopRelayReferer(raw)) {
+      // The desktop relay strips browser markers but keeps this Referer; it is
+      // never an Origin grant and cannot override a mounted Host decision.
+      if (req.headers.origin !== undefined || req.headers['sec-fetch-site'] !== undefined) return 403
+      continue
+    }
+    const authority = authorityOf(raw.trim())
+    if (authority === null) return 403
+    if (authority.scheme !== host.scheme || authority.hostname !== host.hostname || authority.port !== host.port) return 403
+  }
+  return undefined
+}
+
+/**
+ * Return an HTTP status to reject with, or `undefined` to let the handler run.
+ * `connection` is a thunk resolving the host service per request; `peer` is the
+ * Peer the Host supplies after authorizing a required route (DSH 0.2.3+).
+ */
+function requestRejectionStatus(req, connection, peer) {
+  // DSH 0.2.3 authorizes required routes before invoking handlers.
+  if (peer !== undefined) {
+    return peer?.principal?.kind === 'owner' && peer.signal?.aborted === false ? undefined : 403
+  }
+  let status
+  try {
+    const current = typeof connection === 'function' ? connection() : connection
+    const admit = current?.admit
+    if (typeof admit === 'function') {
+      const admission = admit.call(current, req)
+      status = admission && typeof admission === 'object' ? admission.rejection : undefined
+      if (status === undefined) return undefined
+    } else {
+      const reject = current?.requestRejection
+      if (typeof reject === 'function') {
+        status = reject.call(current, req)
+        if (status === undefined) return undefined
+      }
+    }
+  } catch {
+    // Never bypass browser authentication when a mounted Host service fails.
+    return 503
+  }
+  return status === undefined ? structuralRejection(req) : status
 }
 
 /** Provider/model catalogue for the settings dropdowns. */
@@ -587,7 +680,13 @@ export function apply(ctx, config = {}) {
   ctx.effect(() => ctx.webServer.register({
     kind: 'prefix',
     path: API_PREFIX,
-    handler: async (req, res) => {
+    auth: 'required',
+    handler: async (req, res, peer) => {
+      const rejection = requestRejectionStatus(req, () => ctx.get('connection'), peer)
+      if (rejection !== undefined) {
+        sendJson(res, rejection, { error: 'forbidden' })
+        return
+      }
       try {
         const url = new URL(req.url ?? '/', 'http://localhost')
         let rest = url.pathname
